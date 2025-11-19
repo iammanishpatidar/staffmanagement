@@ -1,0 +1,267 @@
+# ================================
+# 🚀 PRODUCTION-READY DOCKER COMPOSE
+# Complete Backend Infrastructure
+# ================================
+
+name: sai-backend
+
+services:
+  # ================================
+  # PostgreSQL Database
+  # ================================
+  db:
+    image: postgres:16-alpine
+    container_name: sai-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-monorepo}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432" # Changed to 5433 to avoid conflict
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-monorepo}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - sai-network
+    labels:
+      com.sai.description: "PostgreSQL Database"
+      com.sai.service: "database"
+
+  # ================================
+  # Redis Cache & Session Store
+  # ================================
+  redis:
+    image: redis:7-alpine
+    container_name: sai-redis
+    restart: unless-stopped
+    command: >
+      redis-server
+      --appendonly yes
+      --appendfsync everysec
+      --maxmemory 512mb
+      --maxmemory-policy allkeys-lru
+      --save 900 1
+      --save 300 10
+      --save 60 10000
+    ports:
+      - "${REDIS_PORT:-6380}:6379" # Changed to 6380 to avoid conflict
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - sai-network
+    labels:
+      com.sai.description: "Redis Cache & Session Store"
+      com.sai.service: "cache"
+
+  # ================================
+  # API Backend Service
+  # ================================
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+      args:
+        NODE_ENV: production
+    container_name: sai-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Database
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-monorepo}?schema=public&connect_timeout=10&pool_timeout=10
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-monorepo}
+      DB_HOST: db
+      DB_PORT: 5432
+
+      # Redis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_DB: 0
+
+      # Server
+      NODE_ENV: production
+      PORT: 4000
+
+      # Logging
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${API_PORT:-4000}:4000"
+    volumes:
+      - api_uploads:/app/apps/backend/uploads
+      - api_logs:/app/apps/backend/logs
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://localhost:4000/api/v1/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+    networks:
+      - sai-network
+    labels:
+      com.sai.description: "Main API Backend"
+      com.sai.service: "api"
+
+  # ================================
+  # Superadmin Service
+  # ================================
+  superadmin:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: superadmin
+      args:
+        NODE_ENV: production
+    container_name: sai-superadmin
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Database
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-monorepo}?schema=public&connect_timeout=10&pool_timeout=10
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-monorepo}
+      DB_HOST: db
+      DB_PORT: 5432
+
+      # Redis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_DB: 0
+
+      # Server
+      NODE_ENV: production
+      PORT: 5000
+      SUPERADMIN_PORT: 5000
+
+      # Logging
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    ports:
+      - "${SUPERADMIN_PORT:-5000}:5000"
+    volumes:
+      - superadmin_logs:/app/apps/superadmin/logs
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://localhost:5000/api/v1/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+    networks:
+      - sai-network
+    labels:
+      com.sai.description: "Superadmin Backend"
+      com.sai.service: "superadmin"
+
+  # ================================
+  # Database Migration Runner
+  # ================================
+  migration:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      target: deps
+    container_name: sai-migration
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-monorepo}?schema=public
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "pnpm --filter api migration:run"
+    networks:
+      - sai-network
+    profiles:
+      - migration
+    labels:
+      com.sai.description: "Database Migration Runner"
+      com.sai.service: "migration"
+
+# ================================
+# Networks
+# ================================
+networks:
+  sai-network:
+    driver: bridge
+    name: sai-network
+    labels:
+      com.sai.description: "SAi Backend Network"
+
+# ================================
+# Volumes (Persistent Data)
+# ================================
+volumes:
+  postgres_data:
+    driver: local
+    name: sai-postgres-data
+    labels:
+      com.sai.description: "PostgreSQL Data"
+
+  redis_data:
+    driver: local
+    name: sai-redis-data
+    labels:
+      com.sai.description: "Redis Data"
+
+  api_uploads:
+    driver: local
+    name: sai-api-uploads
+    labels:
+      com.sai.description: "API Upload Files"
+
+  api_logs:
+    driver: local
+    name: sai-api-logs
+    labels:
+      com.sai.description: "API Logs"
+
+  superadmin_logs:
+    driver: local
+    name: sai-superadmin-logs
+    labels:
+      com.sai.description: "Superadmin Logs"

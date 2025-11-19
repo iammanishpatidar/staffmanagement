@@ -1,0 +1,42 @@
+# --- Normalize line endings ---
+# Make all text files use LF in the repo; Git converts on checkout if needed.
+* text=auto eol=lf
+
+# If you really need CRLF for Windows scripts:
+*.bat eol=crlf
+*.cmd eol=crlf
+*.ps1 eol=crlf
+
+# --- Binary files (no text diff) ---
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico  binary
+*.pdf  binary
+*.woff binary
+*.woff2 binary
+
+# SVGs are text; keep them diffable
+*.svg text
+
+# --- Keep some generated/vendor stuff out of language stats (optional) ---
+# Mark build outputs as generated if they ever sneak into branches
+dist/* linguist-generated
+.next/* linguist-generated
+out/* linguist-generated
+
+# Prisma generated client (inside node_modules) is already ignored by .gitignore,
+# but if a generated dir ever gets committed, mark as generated:
+**/.prisma/** linguist-generated
+
+# --- Optional merge behavior ---
+# For JSON that often merges cleanly by combining lines (use with care):
+# *.json merge=union
+
+# If you want the current branch to "win" lockfile merges, define a custom driver:
+# 1) Add this here:
+# pnpm-lock.yaml merge=ours
+# 2) Then once per repo/user, configure the driver:
+#   git config merge.ours.driver true
+# (Now merges keep your branch’s lockfile and skip conflict hunks.)

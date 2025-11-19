@@ -1,0 +1,9 @@
+# Block plain `git commit` to enforce the no-editor flow,
+# but allow merges and CI.
+if [ -z "${COMMIT_BY_CZ:-}" ] && [ -z "${CI:-}" ] && [ ! -f .git/MERGE_HEAD ]; then
+  echo "❌ Use 'pnpm commit' (Commitizen) instead of 'git commit'."
+  echo "Tip: 'pnpm commit' will prompt you and commit without opening an editor."
+  exit 1
+fi
+
+pnpm exec lint-staged

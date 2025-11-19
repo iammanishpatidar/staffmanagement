@@ -1,0 +1,17 @@
+{
+  "name": "@acme/tsconfig",
+  "version": "0.0.0",
+  "private": true,
+  "files": [
+    "*.json"
+  ],
+  "scripts": {
+    "lint": "pnpm -w exec prettier -c \"packages/tsconfig/**/*.{json,md,yml,yaml}\""
+  },
+  "exports": {
+    "./base": "./base.json",
+    "./nextjs": "./nextjs.json",
+    "./nestjs": "./nestjs.json",
+    "./lib": "./lib.json"
+  }
+}

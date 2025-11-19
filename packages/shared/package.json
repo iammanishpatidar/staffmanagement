@@ -1,0 +1,17 @@
+{
+  "name": "@acme/shared",
+  "version": "0.0.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "dev": "tsc -w -p tsconfig.json",
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "pnpm -w exec eslint \"packages/shared/{src,test}/**/*.{js,ts,tsx}\""
+  },
+  "devDependencies": {
+    "@acme/tsconfig": "workspace:*",
+    "vitest": "^3.2.4"
+  }
+}

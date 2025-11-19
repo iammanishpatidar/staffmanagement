@@ -1,0 +1,17 @@
+# Attach to the terminal so interactive prompts work
+exec < /dev/tty
+
+# $2 is the commit source:
+#  - "message" when you used -m / -F
+#  - "merge" for merge commits
+#  - "squash" for squash commits
+#  - empty when no message was provided (the case we want)
+case "${2:-}" in
+  message|merge|squash) exit 0 ;;
+esac
+
+# Launch Commitizen (cz-git) to fill COMMIT_EDITMSG
+pnpm exec cz --hook || exit $?
+
+# If user cancelled CZ, abort the commit instead of opening the editor
+test -s "$1" || exit 1

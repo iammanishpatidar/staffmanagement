@@ -1,0 +1,54 @@
+# builds & caches
+dist
+build
+.next
+out
+.turbo
+.cache
+coverage
+.vitest
+.nyc_output
+.eslintcache
+*.tsbuildinfo
+
+# node / logs
+node_modules
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# env
+.env
+.env.*
+!.env.example
+
+# editors / OS
+.DS_Store
+.idea
+.vscode/*
+!.vscode/{settings.json,tasks.json,launch.json,extensions.json}
+
+# prisma
+**/.prisma
+
+# deploy
+.vercel
+
+# yarn pnp (harmless if unused)
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/{patches,plugins,releases,versions}
+
+# keys
+*.pem
+*.key
+*.crt
+*.csr
+*.p12
+*.p8
+*.p12
+*.p8
+*.p12

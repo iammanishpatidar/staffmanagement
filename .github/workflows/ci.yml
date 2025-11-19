@@ -1,0 +1,58 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+
+    # Available to all steps
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/monorepo?schema=public
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }} # optional
+      TURBO_TEAM: ${{ secrets.TURBO_TEAM }} # optional
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Use PNPM version from package.json -> packageManager
+      - name: Use PNPM
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Print tool versions
+        run: node -v && pnpm -v
+
+      - name: Install deps
+        run: pnpm install --frozen-lockfile
+
+      # Build workspace libs that the API imports
+      - name: Build workspace libraries
+        run: |
+          pnpm --filter @acme/shared build
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      # Optional: quick log to confirm remote cache is enabled
+      - name: Turbo Remote Cache status (optional)
+        if: env.TURBO_TOKEN != '' && env.TURBO_TEAM != ''
+        run: echo "Turbo remote cache enabled for team $TURBO_TEAM"
